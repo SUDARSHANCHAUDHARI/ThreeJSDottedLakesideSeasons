@@ -1,8 +1,8 @@
-# DottedLakesideSeasons Repository Instructions
+# ThreeJSDottedLakesideSeasons Repository Instructions
 
 ## Scope
 
-DottedLakesideSeasons is a single static page, `index.html`, with no build step and no asset files. Node checks live in `checks/`. Its runtime is three.js r170 (ES modules from jsDelivr through an import map, pinned to an exact version) and Google Fonts. Do not add a framework, bundler, backend or analytics unless the project owner explicitly asks.
+ThreeJSDottedLakesideSeasons is a single static page, `index.html`, with no build step and no asset files. Node checks live in `checks/`. Its runtime is three.js r170 (ES modules from jsDelivr through an import map, pinned to an exact version) and Google Fonts. Do not add a framework, bundler, backend or analytics unless the project owner explicitly asks.
 
 ## Behavior contracts
 
