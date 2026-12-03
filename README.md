@@ -79,7 +79,7 @@ Deployed to **Cloudflare Pages**, connected to this GitHub repo, at
 
 `_headers` adds the security headers. There is no `_redirects`: it is one page with no routes.
 
-**Visit counter.** `functions/api/visits.js` is a Cloudflare Pages Function at `/api/visits` (GET reads, POST adds one). The page counts one visit per browser per day and shows the total in the top-right corner. The count is stored in the shared D1 database `sudarshantechlabs-visits`, bound to the Pages project as `DB`, in the row `lakeside`; the table creates itself. Without the binding, or on a local server, the counter simply stays hidden.
+**Visit counter.** `functions/api/visits.js` is a Cloudflare Pages Function at `/api/visits` (GET reads, POST adds one). The page counts one visit per browser per day and shows the total in the top-left corner. The count is stored in the shared D1 database `sudarshantechlabs-visits`, bound to the Pages project as `DB`, in the row `lakeside`; the table creates itself. Without the binding, or on a local server, the counter simply stays hidden.
 
 ## License
 
