@@ -1,10 +1,20 @@
 # ThreeJSDottedLakesideSeasons
 
+**Live demo:** https://lakeside.sudarshantechlabs.com
+
 ![License: MIT](https://img.shields.io/badge/license-MIT-green) ![three.js r170](https://img.shields.io/badge/three.js-r170-black) ![WebGL](https://img.shields.io/badge/platform-WebGL-blue)
 
 > A lakeside drawn in round, glowing dots that loops through summer, autumn, winter and spring, rendered live with three.js.
 
 ThreeJSDottedLakesideSeasons is a single-page WebGL piece. A big tree stands on the left with a branch arching across to the right, hanging strands sway under it, and a rope swing moves over a teal lake that sparkles in the sun. The whole picture is a grid of dots, like an LED sign, and it changes season every few seconds. It is for anyone who wants a calm, living picture in a browser tab.
+
+## Screenshots
+
+![ThreeJSDottedLakesideSeasons screenshot 1](screenshots/screenshot-1.jpg)
+![ThreeJSDottedLakesideSeasons screenshot 2](screenshots/screenshot-2.jpg)
+![ThreeJSDottedLakesideSeasons screenshot 3](screenshots/screenshot-3.jpg)
+![ThreeJSDottedLakesideSeasons screenshot 4](screenshots/screenshot-4.jpg)
+![ThreeJSDottedLakesideSeasons screenshot 5](screenshots/screenshot-5.jpg)
 
 ## Overview
 
@@ -54,6 +64,22 @@ Requirements: a current browser with WebGL 2 and an internet connection. three.j
 - HTML and CSS, no framework and no build step
 - Fonts: Chakra Petch and IBM Plex Mono from Google Fonts
 - Node checks: three.js r170 (MIT), fetched into `checks/vendor/` and not committed
+
+## Deployment
+
+Deployed to **Cloudflare Pages**, connected to this GitHub repo, at
+**https://lakeside.sudarshantechlabs.com**. Every push to `main` deploys automatically.
+
+| Setting | Value |
+| --- | --- |
+| Production branch | `main` |
+| Framework preset | None |
+| Build command | (empty, there is no build) |
+| Build output directory | `/` |
+
+`_headers` adds the security headers. There is no `_redirects`: it is one page with no routes.
+
+**Visit counter.** `functions/api/visits.js` is a Cloudflare Pages Function at `/api/visits` (GET reads, POST adds one). The page counts one visit per browser per day and shows the total in the top-right corner. The count is stored in the shared D1 database `sudarshantechlabs-visits`, bound to the Pages project as `DB`, in the row `lakeside`; the table creates itself. Without the binding, or on a local server, the counter simply stays hidden.
 
 ## License
 
