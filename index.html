@@ -1,0 +1,510 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Dotted Lakeside Seasons</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;700&family=IBM+Plex+Mono:wght@400&display=swap">
+<style>
+/* Layout: full-bleed dot-matrix lakeside, status text bottom-left beside the menu button, clock top-right, one compact control card bottom-left (full width on phones). Single dark look by choice. */
+:root {
+  --void: #05070a;
+  --ink: #eef1f6;
+  --ink-dim: rgba(238, 241, 246, .58);
+  --hud: #8a90a0;
+  --hud-dim: #5d6272;
+  --card: rgba(5, 7, 10, .74);
+  --edge: rgba(238, 241, 246, .14);
+  --accent: #ffc96b;
+  --font-display: "Chakra Petch", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-data: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  color-scheme: dark;
+}
+/* .panel and .nogl set display: grid, which would otherwise beat the browser's own [hidden] rule */
+[hidden] { display: none !important; }
+html, body { margin: 0; height: 100%; }
+body { background: var(--void); color: var(--ink); font-family: var(--font-display); overflow: hidden; }
+canvas { position: fixed; inset: 0; display: block; width: 100%; height: 100%; }
+
+.hud { position: fixed; margin: 0; font-family: var(--font-data); font-size: 12px; line-height: 1.45; color: var(--hud); pointer-events: none; white-space: pre; text-shadow: 0 0 4px #000; }
+#hud-tr { color: var(--accent); }
+
+.menu-btn {
+  position: fixed; left: 16px; bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+  width: 44px; height: 44px; display: grid; place-items: center; cursor: pointer;
+  background: var(--card); border: 1px solid var(--edge); border-radius: 12px; color: var(--ink);
+  -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px);
+}
+.menu-btn:hover { border-color: var(--ink-dim); }
+.menu-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.menu-btn .bars { position: relative; width: 18px; height: 12px; }
+.menu-btn .bars span {
+  position: absolute; left: 0; width: 100%; height: 2px; border-radius: 2px; background: currentColor;
+  transition: transform .2s ease, opacity .2s ease, top .2s ease;
+}
+.menu-btn .bars span:nth-child(1) { top: 0; }
+.menu-btn .bars span:nth-child(2) { top: 5px; }
+.menu-btn .bars span:nth-child(3) { top: 10px; }
+.menu-btn[aria-expanded="true"] .bars span:nth-child(1) { top: 5px; transform: rotate(45deg); }
+.menu-btn[aria-expanded="true"] .bars span:nth-child(2) { opacity: 0; }
+.menu-btn[aria-expanded="true"] .bars span:nth-child(3) { top: 5px; transform: rotate(-45deg); }
+@media (prefers-reduced-motion: reduce) { .menu-btn .bars span { transition: none; } }
+
+.panel {
+  position: fixed; left: 16px; bottom: calc(16px + 44px + 8px + env(safe-area-inset-bottom, 0px));
+  max-height: calc(100% - 100px); overflow-y: auto;
+  width: min(300px, calc(100% - 32px));
+  display: grid; gap: 10px; padding: 14px;
+  background: var(--card); border: 1px solid var(--edge); border-radius: 12px;
+  -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px);
+}
+.panel h1 { margin: 0; font-size: .95rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
+.field { display: grid; gap: 4px; }
+.field-label, .row label { font-family: var(--font-data); font-size: .68rem; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-dim); }
+.row { display: grid; grid-template-columns: 82px 1fr 48px; align-items: center; gap: 8px; }
+.row input[type="range"] { width: 100%; accent-color: var(--accent); min-width: 0; }
+.row output { font-family: var(--font-data); font-size: .72rem; text-align: right; font-variant-numeric: tabular-nums; color: var(--ink); }
+.panel input:focus-visible, .seg button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 2px; padding: 2px; border: 1px solid var(--edge); border-radius: 8px; background: rgba(255, 255, 255, .04); }
+.seg button {
+  font: 500 .8rem/1 var(--font-display); color: var(--ink-dim);
+  background: transparent; border: 0; border-radius: 6px; padding: 7px 8px; cursor: pointer;
+}
+.seg button:hover { color: var(--ink); }
+.seg button[aria-pressed="true"] { color: var(--void); background: var(--accent); }
+.note { margin: 0; font-family: var(--font-data); font-size: .66rem; line-height: 1.5; color: var(--ink-dim); }
+
+@media (max-width: 480px) {
+  .panel { width: calc(100% - 32px); gap: 8px; padding: 12px; }
+}
+
+.hint {
+  position: fixed; right: 16px; bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+  margin: 0; max-width: calc(100% - 92px); text-align: right;
+  font-family: var(--font-data); font-size: .7rem; letter-spacing: .04em; color: var(--hud-dim);
+  pointer-events: none; transition: opacity .6s ease;
+}
+.hint.gone { opacity: 0; }
+@media (max-width: 600px) { .hint { display: none; } }
+
+.nogl {
+  position: fixed; inset: 0; display: grid; place-items: center; padding: 16px;
+  text-align: center; color: var(--ink-dim); font-size: .95rem;
+}
+</style>
+</head>
+<body>
+
+<canvas id="c" role="img" aria-label="A lakeside drawn in glowing dots: a tree with a rope swing over a lake, looping through summer, autumn, winter and spring."></canvas>
+<p class="hud" id="hud-bl"></p>
+<p class="hud" id="hud-tr"></p>
+
+<button class="menu-btn" id="menu" type="button" aria-label="Settings" aria-expanded="false" aria-controls="panel">
+  <span class="bars" aria-hidden="true"><span></span><span></span><span></span></span>
+</button>
+
+<form class="panel" id="panel" autocomplete="off" hidden>
+  <h1>Lakeside Seasons</h1>
+  <div class="field">
+    <span class="field-label" id="season-label">Season</span>
+    <div class="seg" role="group" aria-labelledby="season-label">
+      <button type="button" data-season="summer" aria-pressed="true">Summer</button>
+      <button type="button" data-season="autumn" aria-pressed="false">Autumn</button>
+      <button type="button" data-season="winter" aria-pressed="false">Winter</button>
+      <button type="button" data-season="spring" aria-pressed="false">Spring</button>
+    </div>
+  </div>
+  <div class="field">
+    <span class="field-label" id="play-label">Playback</span>
+    <div class="seg" role="group" aria-labelledby="play-label">
+      <button type="button" id="pause" aria-pressed="false">Pause</button>
+      <button type="button" id="restart">Restart</button>
+    </div>
+  </div>
+  <div class="field">
+    <span class="field-label" id="dot-label">Dot size (px)</span>
+    <div class="seg" role="group" aria-labelledby="dot-label">
+      <button type="button" data-dot="0" aria-pressed="false">4</button>
+      <button type="button" data-dot="1" aria-pressed="false">5</button>
+      <button type="button" data-dot="2" aria-pressed="true">6</button>
+      <button type="button" data-dot="3" aria-pressed="false">8</button>
+      <button type="button" data-dot="4" aria-pressed="false">10</button>
+    </div>
+  </div>
+  <div class="row"><label for="speed">Speed</label><input id="speed" type="range" min="0.25" max="3" step="0.25" value="1"><output for="speed" id="speed-v">1.00×</output></div>
+  <div class="row"><label for="glow">Glow</label><input id="glow" type="range" min="0" max="2" step="0.05" value="1"><output for="glow" id="glow-v">1.00</output></div>
+  <p class="note">One loop is 24 s at 1×. Keys: Space pause · N next season · H dot size · R restart.</p>
+</form>
+
+<p class="hint" id="hint">Space pause · N next season · H dot size · R restart</p>
+
+<div class="nogl" id="nogl" hidden>This page needs WebGL. Turn on hardware acceleration in your browser, then reload.</div>
+
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+} }
+</script>
+<script type="module">
+import * as THREE from 'three';
+
+// ---------- season timeline (24 s loop) ----------
+const CYCLE = 24;
+const DOT_SIZES = [4, 5, 6, 8, 10];
+const ss = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+function seasonParams(t) {
+  const c = ((t % CYCLE) + CYCLE) % CYCLE;
+  const autumn = c < 12 ? ss(4, 7, c) : 0;                 // green -> orange
+  const leaf = c < 12 ? 1 - 0.95 * ss(7, 10.5, c) : ss(18.5, 21, c);
+  const snow = ss(10, 12, c) * (1 - ss(18, 21, c));        // snow cover on the bank
+  const winter = ss(10, 12.5, c) * (1 - ss(18, 20.5, c));  // cold sky, grey lake, bare twigs
+  const fall = ss(6, 7.5, c) * (1 - ss(10, 11.5, c));      // falling leaves
+  const flakes = ss(11, 12.5, c) * (1 - ss(17.5, 19, c));  // falling snow
+  const litter = ss(7, 10, c) * (1 - ss(11, 12.5, c));     // leaves lying in the grass
+  const beam = (1 - winter) * (0.55 + 0.45 * (1 - autumn));
+  const name = c < 4 || c >= 21 ? 'summer' : c < 10.5 ? 'autumn' : c < 18.5 ? 'winter' : 'spring';
+  return { c, autumn, leaf, snow, winter, fall, flakes, litter, beam, name };
+}
+
+// ---------- renderer ----------
+THREE.ColorManagement.enabled = false;
+const canvas = document.getElementById('c');
+let renderer;
+try {
+  renderer = new THREE.WebGLRenderer({ canvas, antialias: false });
+} catch (err) {
+  document.getElementById('nogl').hidden = false;
+  throw err;
+}
+const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
+renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+const ortho = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+const quad = new THREE.PlaneGeometry(2, 2);
+const VERT = `varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`;
+
+// pass 1: the scene, evaluated once per dot (grid resolution)
+const sceneUniforms = {
+  uT: { value: 0 }, uGrid: { value: new THREE.Vector2(1, 1) }, uSwing: { value: 0 },
+  uLeaf: { value: 1 }, uAutumn: { value: 0 }, uSnow: { value: 0 }, uWinter: { value: 0 },
+  uFall: { value: 0 }, uFlakes: { value: 0 }, uLitter: { value: 0 }, uBeam: { value: 1 }, uAR: { value: 1 },
+};
+const sceneMat = new THREE.ShaderMaterial({
+  uniforms: sceneUniforms, vertexShader: VERT,
+  fragmentShader: `
+    precision highp float;
+    uniform float uT, uSwing, uLeaf, uAutumn, uSnow, uWinter, uFall, uFlakes, uLitter, uBeam, uAR;
+    uniform vec2 uGrid;
+    varying vec2 vUv;
+    // A = scene width in units of its height
+    #define A (1.0 / uAR)
+
+    float hash(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+    float noise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+      return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y); }
+    float fbm(vec2 p){ float s = 0.0, a = 0.5; for (int i = 0; i < 5; i++) { s += a * noise(p); p *= 2.03; a *= 0.5; } return s; }
+    vec3 ramp4(vec3 a, vec3 b, vec3 c, vec3 d, float x){
+      x = clamp(x, 0.0, 1.0) * 3.0;
+      return x < 1.0 ? mix(a, b, x) : x < 2.0 ? mix(b, c, x - 1.0) : mix(c, d, x - 2.0);
+    }
+    vec3 leafRamp(float l, float autumn){
+      return mix(ramp4(vec3(0.02, 0.10, 0.03), vec3(0.10, 0.30, 0.06), vec3(0.40, 0.66, 0.10), vec3(0.85, 0.96, 0.36), l),
+                 ramp4(vec3(0.22, 0.03, 0.0), vec3(0.62, 0.13, 0.02), vec3(0.97, 0.44, 0.05), vec3(1.0, 0.80, 0.30), l), autumn);
+    }
+    vec2 cub(vec2 P0, vec2 P1, vec2 P2, vec2 P3, float t){ float s = 1.0 - t; return s*s*s*P0 + 3.0*s*s*t*P1 + 3.0*s*t*t*P2 + t*t*t*P3; }
+    float dSeg(vec2 p, vec2 a, vec2 b){ vec2 pa = p - a, ba = b - a; float h = clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0); return length(pa - ba * h); }
+
+    // trunk at x = TX on the left; the main branch arches from it across to the right edge
+    #define TX 0.20
+    #define B0 vec2(TX + 0.03, 0.26)
+    #define B1 vec2(TX + 0.30 * (A - TX), -0.02)
+    #define B2 vec2(TX + 0.72 * (A - TX), 0.03)
+    #define B3 vec2(A + 0.05, 0.20)
+    float dBranch(vec2 p, out float tt){
+      float best = 1e9; tt = 0.0;
+      for (int i = 0; i <= 56; i++) { float t = float(i) / 56.0; float d = length(p - cub(B0, B1, B2, B3, t)); if (d < best) { best = d; tt = t; } }
+      return best;
+    }
+    float branchY(float x){
+      float best = 1e9, y = 0.0;
+      for (int i = 0; i <= 56; i++) { vec2 q = cub(B0, B1, B2, B3, float(i) / 56.0); float d = abs(q.x - x); if (d < best) { best = d; y = q.y; } }
+      return y;
+    }
+
+    void main(){
+      vec2 cell = floor(vUv * uGrid);
+      float u = (cell.x + 0.5) / uGrid.x, v = 1.0 - (cell.y + 0.5) / uGrid.y;   // v grows downward
+      float x = u * A;
+      vec2 q = vec2(x, v);
+      float t = uT, px = 1.0 / uGrid.y;    // one dot, in scene units
+      vec3 col;
+
+      // ---- sky / bright haze beyond the lake
+      vec3 skyS = vec3(0.80, 0.95, 0.90), skyA = vec3(0.93, 0.90, 0.74), skyW = vec3(0.82, 0.87, 0.94);
+      col = mix(mix(skyS, skyA, uAutumn), skyW, uWinter) * (0.85 + 0.15 * fbm(q * 5.0));
+
+      // ---- far shore treeline
+      float shoreTop = 0.40 + 0.02 * fbm(vec2(x * 9.0, 2.0));
+      if (v > shoreTop) {
+        vec3 trS = vec3(0.12, 0.30, 0.20), trA = vec3(0.42, 0.32, 0.18), trW = vec3(0.45, 0.50, 0.62);
+        col = mix(mix(trS, trA, uAutumn), trW, uWinter) * (0.7 + 0.45 * fbm(q * 30.0));
+        if (uWinter > 0.5 && hash(cell * 1.7) > 0.75) col = mix(col, vec3(0.9, 0.93, 0.97), 0.8);
+      }
+      // ---- lake
+      if (v > 0.45) {
+        vec3 lkS = vec3(0.03, 0.42, 0.50), lkW = vec3(0.18, 0.26, 0.40);
+        col = mix(lkS, lkW, uWinter);
+        float rip = sin(v * 300.0 + fbm(vec2(x * 5.0, v * 30.0) + vec2(t * 0.25, 0.0)) * 8.0);
+        col *= 0.80 + 0.14 * rip + 0.35 * smoothstep(0.53, 0.45, v);
+        float g = exp(-(pow(x - 0.42 * A, 2.0) / 0.03 + pow(v - 0.585, 2.0) / 0.003));
+        float spark = step(0.993 - 0.25 * g, hash(cell + floor(t * 8.0) * 1.31)) * (1.0 - 0.75 * uWinter);
+        col = mix(col, vec3(1.0), spark * (0.6 + 0.4 * g));
+        col += vec3(0.6, 0.9, 0.9) * g * 0.18 * (1.0 - uWinter);
+      }
+      // ---- bank
+      float bankTop = 0.735 + 0.01 * fbm(vec2(x * 14.0, 1.0));
+      if (v > bankTop) {
+        float n = fbm(vec2(x * 40.0, v * 14.0));
+        vec3 grS = vec3(0.50, 0.70, 0.14), grA = vec3(0.86, 0.64, 0.18);
+        col = mix(grS, grA, uAutumn) * (0.65 + 0.6 * n);
+        float sh = length((q - vec2(TX + 0.35, 0.88)) / vec2(0.42, 0.09)) + 0.5 * (fbm(q * 6.0) - 0.5);
+        float shadow = smoothstep(1.15, 0.7, sh);
+        float dapple = smoothstep(0.6, 0.68, fbm(q * 13.0 + 4.0)) * (1.0 - uWinter);
+        if (uLitter > 0.0 && hash(cell * 2.3) > 1.0 - 0.4 * uLitter) col = mix(vec3(0.95, 0.42, 0.06), vec3(1.0, 0.78, 0.25), hash(cell));
+        float snowMask = smoothstep(0.0, 0.1, uSnow - fbm(q * 7.0) * 0.95);
+        col = mix(col, vec3(0.88, 0.92, 0.99) * (0.92 + 0.1 * n), snowMask);
+        col *= mix(1.0, 0.38 + 0.5 * dapple, shadow * mix(0.35, 1.0, uLeaf));
+      }
+      // ---- sunbeams
+      float bx = x * 0.8 - v * 0.6;
+      float beam = pow(0.5 + 0.5 * sin(bx * 20.0 + 1.0), 5.0) * smoothstep(0.12, 0.32, v) * smoothstep(0.9, 0.5, v) * smoothstep(0.2, 0.6, fbm(vec2(bx * 8.0, 1.0)));
+      col += vec3(1.0, 0.96, 0.8) * beam * 0.26 * uBeam;
+
+      // ---- swing (ropes from the branch, seat over the water)
+      float s0 = TX + 0.52 * (A - TX), sw = 0.24;
+      float sx = sin(uSwing) * 0.05;
+      for (int k = 0; k < 2; k++) {
+        float xa = s0 + float(k) * sw;
+        float ya = branchY(xa) + 0.01, yb = 0.70;
+        float f = clamp((v - ya) / (yb - ya), 0.0, 1.0);
+        float xr = xa + (k == 0 ? 0.01 : -0.01) * f + sx * f;
+        if (v > ya && v < yb && abs(x - xr) < 0.55 * px) col = vec3(0.86, 0.72, 0.45);
+      }
+      if (v > 0.694 && v < 0.711 && x > s0 - 0.005 + sx && x < s0 + sw + 0.005 + sx) col = vec3(0.66, 0.46, 0.24) * (0.8 + 0.3 * hash(cell));
+
+      // ---- trunk: wide, flared at the base, lit on its right side
+      float tc = TX - 0.04 * (1.0 - v), tw = 0.07 + 0.04 * v + 0.06 * smoothstep(0.66, 0.8, v);
+      float edgeN = 0.015 * (fbm(vec2(v * 30.0, 3.0)) - 0.5);
+      float twTop = tw * mix(0.55, 1.0, smoothstep(0.0, 0.35, v));
+      if (v < 0.80 && abs(x - tc) < twTop + edgeN) {
+        float bark = 0.5 + 0.7 * fbm(vec2(x * 70.0, v * 7.0));
+        col = vec3(0.22, 0.14, 0.09) * bark * (0.5 + 0.75 * smoothstep(tc - tw, tc + tw, x));
+      }
+      // ---- branch (wobbly, tapering) + twigs
+      float tt;
+      float d = dBranch(q, tt);
+      float thick = mix(0.045, 0.007, pow(tt, 0.6)) * (0.85 + 0.3 * fbm(vec2(tt * 30.0, 0.0)));
+      if (d < thick) col = vec3(0.24, 0.15, 0.09) * (0.6 + 0.6 * fbm(q * 60.0)) * (d < thick * 0.4 ? 1.15 : 0.9);
+      float d4; float t4;
+      { float best = 1e9; for (int i = 0; i <= 32; i++) { float s = float(i) / 32.0; vec2 c = cub(vec2(TX - 0.02, 0.30), vec2(TX - 0.06, 0.15), vec2(TX - 0.12, 0.06), vec2(TX - 0.22, -0.05), s); float dd = length(q - c); if (dd < best) { best = dd; t4 = s; } } d4 = best; }
+      if (d4 < mix(0.035, 0.012, t4)) col = vec3(0.22, 0.14, 0.09) * (0.6 + 0.6 * fbm(q * 60.0));
+      { float best = 1e9; for (int i = 0; i <= 32; i++) { float s = float(i) / 32.0; vec2 c = cub(cub(B0, B1, B2, B3, 0.22), vec2(TX + 0.30, -0.02), vec2(TX + 0.42, -0.06), vec2(TX + 0.55, -0.12), s); float dd = length(q - c); if (dd < best) { best = dd; t4 = s; } } d4 = best; }
+      if (d4 < mix(0.018, 0.006, t4)) col = vec3(0.22, 0.14, 0.09);
+      for (int i = 0; i < 26; i++) {
+        float fi = float(i);
+        float ts = 0.1 + 0.88 * hash(vec2(fi, 1.0));
+        vec2 a = cub(B0, B1, B2, B3, ts);
+        float up = hash(vec2(fi, 2.0)) < 0.5 ? 1.0 : -1.0;
+        float ang = 1.5708 + up * (0.5 + 0.8 * hash(vec2(fi, 3.0)));
+        vec2 b = a + vec2(cos(ang) * 0.7, -sin(ang) * up) * (0.04 + 0.07 * hash(vec2(fi, 4.0)));
+        if (dSeg(q, a, b) < 0.55 * px) col = vec3(0.24, 0.15, 0.09);
+      }
+
+      // ---- leaves
+      vec2 w = q + 0.2 * vec2(fbm(q * 3.0 + 1.0), fbm(q * 3.0 + 5.0));
+      float tone = fbm(w * 22.0 + 3.0);
+      float cover = fbm(w * vec2(4.5, 6.0) + 1.7) + (0.30 - v) * 2.4 - 0.25 * smoothstep(TX + 0.1, TX - 0.05, x);
+      float lit = clamp((tone - 0.42) * 2.2 + (0.33 - v) * 0.7 + 0.25, 0.0, 1.0);
+      vec3 leafCol = leafRamp(lit, uAutumn);
+
+      float canopy = smoothstep(0.52, 0.55, cover);
+      canopy = max(canopy, smoothstep(0.45, 0.52, cover) * step(0.55, hash(cell * 1.37)));
+      canopy *= step(hash(cell * 0.73), uLeaf);
+      if (canopy > 0.5) col = leafCol * (0.72 + 0.56 * hash(cell * 1.91));
+      float sun = smoothstep(0.80, 0.88, fbm(q * 3.5 + 3.0)) * canopy * (1.0 - uWinter);
+      col = mix(col, vec3(1.0, 1.0, 0.86), sun * 0.7);
+
+      // ---- hanging strands: thin, bright, swaying; sparse bare twigs in winter
+      for (int k = -1; k <= 1; k++) {
+        float c = cell.x + float(k);
+        float xc = (c + 0.5) / uGrid.x * A;
+        if (xc < TX + 0.1 || xc > A - 0.02) continue;
+        float h = hash(vec2(c, 7.0));
+        if (h > mix(0.10, 0.55, uLeaf)) continue;
+        float top = branchY(xc) + 0.005;
+        float len = (0.05 + 0.40 * hash(vec2(c, 3.0))) * mix(0.35, 1.0, uLeaf);
+        if (v < top || v > top + len) continue;
+        float sway = sin(t * 1.2 + c * 0.6) * 1.1 * pow((v - top) / len, 1.4);
+        if (abs(cell.x - (c + sway)) < 0.5) {
+          float gap = step(0.15, hash(vec2(c, floor(v * uGrid.y))));
+          float sl = 0.55 + 0.35 * hash(vec2(c, 9.0)) - 0.25 * (v - top) / len;
+          col = mix(col, mix(leafRamp(sl, uAutumn), vec3(0.34, 0.25, 0.16), max(uWinter, 1.0 - uLeaf)), gap);
+        }
+      }
+
+      // ---- falling leaves and snow (about one dot each)
+      for (int i = 0; i < 3; i++) {
+        float fi = float(i);
+        float sc = 9.0 + fi * 4.0;
+        vec2 p = vec2(x * sc, v * sc - t * (1.0 + fi * 0.45));
+        p.x += sin(p.y * 0.6 + fi * 2.0 + t) * 0.35;
+        vec2 id = floor(p), f = fract(p) - 0.5;
+        float dots = uGrid.y / sc;
+        float h = hash(id + fi * 17.0);
+        if (uFlakes > 0.0 && h > 1.0 - 0.18 * uFlakes && length(f) * dots < 0.5) col = vec3(0.96, 0.98, 1.0);
+        if (uFall > 0.0 && h < 0.08 * uFall && v < 0.82 && length(f) * dots < 0.8) col = mix(vec3(1.0, 0.5, 0.08), vec3(0.95, 0.78, 0.22), hash(id));
+      }
+      gl_FragColor = vec4(col, 1.0);
+    }`,
+});
+const sceneScene = new THREE.Scene(); sceneScene.add(new THREE.Mesh(quad, sceneMat));
+
+// pass 2: round dots with a soft glow from neighbouring dots
+const dotUniforms = {
+  uScene: { value: null }, uGrid: { value: new THREE.Vector2() }, uCell: { value: 6 },
+  uOrigin: { value: new THREE.Vector2() }, uBg: { value: new THREE.Color(0x05070a) }, uGlow: { value: 1 },
+};
+const dotMat = new THREE.ShaderMaterial({
+  uniforms: dotUniforms, vertexShader: VERT,
+  fragmentShader: `
+    uniform sampler2D uScene; uniform vec2 uGrid, uOrigin; uniform float uCell, uGlow; uniform vec3 uBg;
+    vec3 at(vec2 c){ return texture2D(uScene, (c + 0.5) / uGrid).rgb; }
+    void main(){
+      vec2 p = (gl_FragCoord.xy - uOrigin) / uCell;
+      if (p.x < 0.0 || p.y < 0.0 || p.x >= uGrid.x || p.y >= uGrid.y) { gl_FragColor = vec4(uBg, 1.0); return; }
+      vec2 cell = floor(p), local = fract(p) - 0.5;
+      vec3 c = at(cell);
+      vec3 glow = vec3(0.0); float wsum = 0.0;
+      for (int y = -2; y <= 2; y++) for (int x = -2; x <= 2; x++) { float w = 1.0 / (1.0 + float(x * x + y * y)); glow += at(cell + vec2(x, y)) * w; wsum += w; }
+      glow /= wsum;
+      float r = length(local);
+      float dotm = smoothstep(0.44, 0.36, r);
+      vec3 base = uBg + (glow * 0.22 + pow(glow, vec3(2.0)) * 0.35) * uGlow;
+      gl_FragColor = vec4(mix(base, c * 1.08, dotm), 1.0);
+    }`,
+});
+const dotScene = new THREE.Scene(); dotScene.add(new THREE.Mesh(quad, dotMat));
+
+let rt = null, dotIdx = 2, panel = { x: 0, y: 0, w: 1, h: 1 };
+const hudBL = document.getElementById('hud-bl'), hudTR = document.getElementById('hud-tr');
+function resize() {
+  const W = window.innerWidth, H = window.innerHeight, dpr = renderer.getPixelRatio();
+  renderer.setSize(W, H, false);
+  const pw = W, ph = H;
+  const cell = Math.round(DOT_SIZES[dotIdx] * dpr);
+  const cols = Math.ceil((pw * dpr) / cell), rows = Math.ceil((ph * dpr) / cell);
+  panel = { w: (cols * cell) / dpr, h: (rows * cell) / dpr };
+  panel.x = (W - panel.w) / 2; panel.y = (H - panel.h) / 2;
+  sceneUniforms.uAR.value = rows / cols;
+  if (rt) rt.dispose();
+  rt = new THREE.WebGLRenderTarget(cols, rows, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
+  sceneUniforms.uGrid.value.set(cols, rows);
+  dotUniforms.uScene.value = rt.texture;
+  dotUniforms.uGrid.value.set(cols, rows);
+  dotUniforms.uCell.value = cell;
+  dotUniforms.uOrigin.value.set(Math.round(panel.x * dpr), Math.round((H - panel.y - panel.h) * dpr));
+  hudBL.style.left = `${panel.x + 72}px`; hudBL.style.top = `${panel.y + panel.h - 42}px`;
+  hudTR.style.left = `${panel.x + panel.w - 110}px`; hudTR.style.top = `${panel.y + 8}px`;
+}
+window.addEventListener('resize', resize);
+
+// ---------- loop + controls ----------
+const params = new URLSearchParams(location.search);
+// With prefers-reduced-motion the loop starts paused; the Pause toggle, the season buttons and the keys still work.
+const state = { t: parseFloat(params.get('t') || '0'), paused: reduceMotion.matches, speed: 1 };
+reduceMotion.addEventListener('change', () => { if (reduceMotion.matches) state.paused = true; });
+const SEASON_START = { summer: 0, autumn: 4, winter: 10.5, spring: 18.5 };   // seconds into the loop
+const hint = document.getElementById('hint');
+window.addEventListener('keydown', (e) => {
+  const k = e.key.toLowerCase();
+  if (k === ' ' && e.target instanceof Element && e.target.closest('button, input')) return;   // Space on a focused control presses that control
+  if (k === ' ') { state.paused = !state.paused; e.preventDefault(); }
+  else if (k === 'r') state.t = 0;
+  else if (k === 'n') { const c = seasonParams(state.t).c, marks = [4, 10.5, 18.5, 21, 28]; state.t += marks.find((m) => m > c + 0.01) - c; }
+  else if (k === 'h') { dotIdx = (dotIdx + 1) % DOT_SIZES.length; resize(); }
+  else return;
+  hint.classList.add('gone');
+});
+
+/* ---------- panel ---------- */
+const menu = document.getElementById('menu');
+const settings = document.getElementById('panel');
+settings.addEventListener('submit', (e) => e.preventDefault());
+menu.addEventListener('click', () => {
+  const open = settings.hidden;
+  settings.hidden = !open;
+  menu.setAttribute('aria-expanded', String(open));
+  hint.classList.add('gone');
+});
+const seasonButtons = [...settings.querySelectorAll('[data-season]')];
+const dotButtons = [...settings.querySelectorAll('[data-dot]')];
+const pauseButton = document.getElementById('pause');
+for (const b of seasonButtons) {
+  b.addEventListener('click', () => { state.t = state.t - seasonParams(state.t).c + SEASON_START[b.dataset.season]; });
+}
+for (const b of dotButtons) {
+  b.addEventListener('click', () => { dotIdx = Number(b.dataset.dot); resize(); });
+}
+pauseButton.addEventListener('click', () => { state.paused = !state.paused; });
+document.getElementById('restart').addEventListener('click', () => { state.t = 0; });
+function slider(id, fmt, onChange) {
+  const input = document.getElementById(id);
+  const out = document.getElementById(`${id}-v`);
+  input.addEventListener('input', () => {
+    const v = Number(input.value);
+    out.textContent = fmt(v);
+    onChange(v);
+  });
+}
+slider('speed', (v) => `${v.toFixed(2)}×`, (v) => { state.speed = v; });
+slider('glow', (v) => v.toFixed(2), (v) => { dotUniforms.uGlow.value = v; });
+// Keep the buttons in step with the clock and the keys (touches the DOM only when something changed).
+let synced = '';
+function syncPanel(name) {
+  const key = `${name}|${dotIdx}|${state.paused}`;
+  if (key === synced) return;
+  synced = key;
+  for (const b of seasonButtons) b.setAttribute('aria-pressed', String(b.dataset.season === name));
+  for (const b of dotButtons) b.setAttribute('aria-pressed', String(Number(b.dataset.dot) === dotIdx));
+  pauseButton.setAttribute('aria-pressed', String(state.paused));
+}
+
+let last = performance.now();
+function frame(now) {
+  const dt = Math.min(0.1, (now - last) / 1000); last = now;
+  if (!state.paused) state.t += dt * state.speed;
+  draw();
+  requestAnimationFrame(frame);
+}
+function draw() {
+  const s = seasonParams(state.t), U = sceneUniforms;
+  U.uT.value = state.t; U.uLeaf.value = s.leaf; U.uAutumn.value = s.autumn; U.uSnow.value = s.snow; U.uWinter.value = s.winter;
+  U.uFall.value = s.fall; U.uFlakes.value = s.flakes; U.uLitter.value = s.litter; U.uBeam.value = s.beam;
+  U.uSwing.value = 0.5 * Math.sin(state.t * 1.4);
+  renderer.setRenderTarget(rt); renderer.render(sceneScene, ortho);
+  renderer.setRenderTarget(null); renderer.render(dotScene, ortho);
+  const g = sceneUniforms.uGrid.value;
+  hudBL.textContent = `lakeside · ${s.name}\nleaves ${Math.round(s.leaf * 100)}%   snow ${Math.round(s.snow * 100)}%   swing ${(U.uSwing.value * 57.3 >= 0 ? '+' : '')}${(U.uSwing.value * 57.3).toFixed(1)}°   ${g.x}×${g.y} dots${state.paused ? '   paused' : ''}`;
+  hudTR.textContent = `t ${state.t.toFixed(2).padStart(5, '0')}s`;
+  syncPanel(s.name);
+}
+resize();
+requestAnimationFrame(frame);
+// test hook: draw one exact moment without waiting for the animation loop
+window.__lake = { state, seasonParams, drawAt: (t) => { state.t = t; state.paused = true; draw(); return hudBL.textContent; } };
+</script>
+</body>
+</html>
