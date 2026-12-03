@@ -1,10 +1,10 @@
-# DottedLakesideSeasons
+# ThreeJSDottedLakesideSeasons
 
 ![License: MIT](https://img.shields.io/badge/license-MIT-green) ![three.js r170](https://img.shields.io/badge/three.js-r170-black) ![WebGL](https://img.shields.io/badge/platform-WebGL-blue)
 
 > A lakeside drawn in round, glowing dots that loops through summer, autumn, winter and spring, rendered live with three.js.
 
-DottedLakesideSeasons is a single-page WebGL piece. A big tree stands on the left with a branch arching across to the right, hanging strands sway under it, and a rope swing moves over a teal lake that sparkles in the sun. The whole picture is a grid of dots, like an LED sign, and it changes season every few seconds. It is for anyone who wants a calm, living picture in a browser tab.
+ThreeJSDottedLakesideSeasons is a single-page WebGL piece. A big tree stands on the left with a branch arching across to the right, hanging strands sway under it, and a rope swing moves over a teal lake that sparkles in the sun. The whole picture is a grid of dots, like an LED sign, and it changes season every few seconds. It is for anyone who wants a calm, living picture in a browser tab.
 
 ## Overview
 
@@ -29,8 +29,8 @@ The scene is painted by one fragment shader, once per dot, into a small texture 
 Open the page through any static file server:
 
 ```sh
-git clone https://github.com/SUDARSHANCHAUDHARI/DottedLakesideSeasons.git
-cd DottedLakesideSeasons
+git clone https://github.com/SUDARSHANCHAUDHARI/ThreeJSDottedLakesideSeasons.git
+cd ThreeJSDottedLakesideSeasons
 python3 -m http.server 8080
 # open http://localhost:8080
 ```
