@@ -43,7 +43,7 @@ node control-api.mjs       # exit 1: same check with a removed API (THREE.sRGBEn
 
 `season-check.mjs` cuts `CYCLE`, `ss()` and `seasonParams()` out of `index.html`, so it always tests the page's own code. Run `api-check.mjs` after any three.js upgrade or new `THREE.*` use.
 
-A shader or WebGL error does not show up in these checks. It only appears in the browser console, so serve the folder (`python3 -m http.server`) and ask the owner to confirm the render. Do not use browser automation, screenshots, recordings or traces unless the project owner explicitly authorizes that exact action in the current request.
+A shader or WebGL error does not show up in these checks. It only appears in the browser console, so serve the folder (`python3 -m http.server -b 127.0.0.1`) and ask the owner to confirm the render. The bind address is not optional: `http.server` listens on every interface by default and serves dot-directories, so without it anyone on the same network can read the whole repository folder, generated local state and caches included. Do not use browser automation, screenshots, recordings or traces unless the project owner explicitly authorizes that exact action in the current request.
 
 ## Repository safety
 
