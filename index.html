@@ -30,6 +30,8 @@ canvas { position: fixed; inset: 0; display: block; width: 100%; height: 100%; }
 
 .hud { position: fixed; margin: 0; font-family: var(--font-data); font-size: 12px; line-height: 1.45; color: var(--hud); pointer-events: none; white-space: pre; text-shadow: 0 0 4px #000; }
 #hud-tr { color: var(--accent); }
+/* resize() sets left and top inline; on phones the status is anchored to the bottom so wrapped lines stay on screen */
+@media (max-width: 600px) { #hud-bl { top: auto !important; right: 16px; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); white-space: pre-wrap; } }
 
 .menu-btn {
   position: fixed; left: 16px; bottom: calc(16px + env(safe-area-inset-bottom, 0px));
